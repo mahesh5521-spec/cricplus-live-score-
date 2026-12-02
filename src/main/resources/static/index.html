@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CricPlus - Live Cricket Scoreboard</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        body { background-color: #f0f2f5; color: #1c1e21; }
+        header { background: linear-gradient(135deg, #0b3d91, #1e88e5); color: white; padding: 20px; text-align: center; box-shadow: 0 2px 6px rgba(0,0,0,0.15); }
+        header h1 { font-size: 28px; letter-spacing: 1px; }
+        .container { max-width: 1000px; margin: 30px auto; padding: 0 20px; }
+
+        /* Forms Section */
+        .grid-forms { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 30px; }
+        .card { background: white; padding: 20px; border-radius: 10px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); }
+        .card h2 { font-size: 18px; margin-bottom: 15px; color: #0b3d91; border-bottom: 2px solid #e4e6eb; padding-bottom: 8px; }
+        .form-group { margin-bottom: 12px; }
+        label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 5px; color: #4b4f56; }
+        input, select { width: 100%; padding: 10px; border: 1px solid #ccd0d5; border-radius: 6px; font-size: 14px; }
+        button { width: 100%; padding: 11px; background-color: #1e88e5; color: white; border: none; border-radius: 6px; font-size: 15px; font-weight: bold; cursor: pointer; transition: background 0.2s; }
+        button:hover { background-color: #1565c0; }
+        button.btn-green { background-color: #2e7d32; }
+        button.btn-green:hover { background-color: #1b5e20; }
+
+        /* Live Matches Display */
+        .matches-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 20px; }
+        .match-card { background: white; border-radius: 10px; padding: 20px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); border-top: 5px solid #e53935; }
+        .badge-live { display: inline-block; background: #ffebee; color: #c62828; font-size: 12px; font-weight: bold; padding: 3px 8px; border-radius: 4px; margin-bottom: 10px; }
+        .teams { font-size: 20px; font-weight: bold; margin-bottom: 12px; color: #222; }
+        .score-box { background: #f8f9fa; padding: 12px; border-radius: 6px; border-left: 4px solid #1e88e5; }
+        .score-text { font-size: 22px; font-weight: bold; color: #0b3d91; }
+        .overs-text { font-size: 14px; color: #606770; margin-top: 4px; }
+
+        @media (max-width: 700px) { .grid-forms { grid-template-columns: 1fr; } }
+    </style>
+</head>
+<body>
+
+<header>
+    <h1>🏏 CricPlus Live Scoreboard</h1>
+    <p>Real-Time Match & Score Management</p>
+</header>
+
+<div class="container">
+    <!-- Admin Controls: Create Match & Update Score -->
+    <div class="grid-forms">
+        <!-- Create Match Form -->
+        <div class="card">
+            <h2>➕ Create New Match</h2>
+            <div class="form-group">
+                <label>Team 1</label>
+                <input type="text" id="team1" placeholder="e.g., India">
+            </div>
+            <div class="form-group">
+                <label>Team 2</label>
+                <input type="text" id="team2" placeholder="e.g., Australia">
+            </div>
+            <button onclick="createMatch()">Start Match</button>
+        </div>
+
+        <!-- Update Score Form -->
+        <div class="card">
+            <h2>📊 Update Live Score</h2>
+            <div class="form-group">
+                <label>Select Match</label>
+                <select id="matchSelect"></select>
+            </div>
+            <div class="form-group">
+                <label>Batting Team</label>
+                <input type="text" id="battingTeam" placeholder="e.g., India">
+            </div>
+            <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-bottom: 12px;">
+                <div>
+                    <label>Runs</label>
+                    <input type="number" id="runs" value="0">
+                </div>
+                <div>
+                    <label>Wickets</label>
+                    <input type="number" id="wickets" value="0">
+                </div>
+                <div>
+                    <label>Overs</label>
+                    <input type="number" step="0.1" id="overs" value="0.0">
+                </div>
+            </div>
+            <button class="btn-green" onclick="updateScore()">Update Score</button>
+        </div>
+    </div>
+
+    <!-- Live Scoreboard Section -->
+    <h2 style="margin-bottom: 15px; color: #333;">🔥 Live Matches</h2>
+    <div class="matches-grid" id="matchesContainer">
+        <p>Loading matches...</p>
+    </div>
+</div>
+
+<script>
+    const API_URL = "http://localhost:8080/api/cricket";
+
+    // Fetch and display all matches and their latest scores
+    async function loadMatches() {
+        try {
+            const res = await fetch(`${API_URL}/matches`);
+            const matches = await res.json();
+
+            const container = document.getElementById("matchesContainer");
+            const select = document.getElementById("matchSelect");
+
+            container.innerHTML = "";
+            select.innerHTML = "";
+
+            if (matches.length === 0) {
+                container.innerHTML = "<p>No matches available. Create a match above!</p>";
+                return;
+            }
+
+            for (const match of matches) {
+                // Populate Dropdown
+                const option = document.createElement("option");
+                option.value = match.matchId;
+                option.textContent = `${match.team1} vs ${match.team2} (ID: ${match.matchId})`;
+                select.appendChild(option);
+
+                // Fetch latest score for this match
+                const scoreRes = await fetch(`${API_URL}/scores/${match.matchId}`);
+                const scores = await scoreRes.json();
+                const latestScore = scores.length > 0 ? scores[scores.length - 1] : null;
+
+                // Create Match Card
+                const card = document.createElement("div");
+                card.className = "match-card";
+                card.innerHTML = `
+                    <span class="badge-live">● ${match.matchStatus || 'LIVE'}</span>
+                    <div class="teams">${match.team1} vs ${match.team2}</div>
+                    <div class="score-box">
+                        ${latestScore ? `
+                            <div class="score-text">${latestScore.battingTeam}: ${latestScore.runs}/${latestScore.wickets}</div>
+                            <div class="overs-text">Overs: ${latestScore.overs}</div>
+                        ` : `<div class="overs-text">Match yet to begin...</div>`}
+                    </div>
+                `;
+                container.appendChild(card);
+            }
+        } catch (err) {
+            document.getElementById("matchesContainer").innerHTML =
+                "<p style='color:red;'>Backend server is not running on port 8080. Start Spring Boot to see live data!</p>";
+        }
+    }
+
+    // Create a new match
+    async function createMatch() {
+        const team1 = document.getElementById("team1").value.trim();
+        const team2 = document.getElementById("team2").value.trim();
+        if (!team1 || !team2) return alert("Please enter both team names!");
+
+        await fetch(`${API_URL}/matches`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ team1, team2, matchStatus: "LIVE" })
+        });
+
+        document.getElementById("team1").value = "";
+        document.getElementById("team2").value = "";
+        loadMatches();
+    }
+
+    // Update live score
+    async function updateScore() {
+        const matchId = document.getElementById("matchSelect").value;
+        const battingTeam = document.getElementById("battingTeam").value.trim();
+        const runs = parseInt(document.getElementById("runs").value);
+        const wickets = parseInt(document.getElementById("wickets").value);
+        const overs = parseFloat(document.getElementById("overs").value);
+
+        if (!matchId || !battingTeam) return alert("Please select a match and enter batting team!");
+
+        await fetch(`${API_URL}/scores/${matchId}`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ battingTeam, runs, wickets, overs })
+        });
+
+        loadMatches();
+    }
+
+    // Auto-refresh scoreboard every 5 seconds
+    loadMatches();
+    setInterval(loadMatches, 5000);
+</script>
+
+</body>
+</html>
