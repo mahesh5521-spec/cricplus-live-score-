@@ -1,8 +1,11 @@
 FROM maven:3.9.6-eclipse-temurin-21 AS build
-COPY . .
+WORKDIR /app
+COPY pom.xml .
+COPY src ./src
 RUN mvn clean package -DskipTests
 
 FROM eclipse-temurin:21-jre
-COPY --from=build /target/*.jar app.jar
+WORKDIR /app
+COPY --from=build /app/target/cricpluse-1.0-SNAPSHOT.jar app.jar
 EXPOSE 8080
 ENTRYPOINT ["java","-Dspring.profiles.active=prod","-jar","app.jar"]
